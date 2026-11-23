@@ -10,7 +10,7 @@ import { captureAndroidScreenshots, captureScreenshots } from "./store/capture";
 import { forAndroid, loadShipConfig, requireScreenshots } from "./store/config";
 import { runDoctor } from "./store/doctor";
 import { frameScreenshots } from "./store/frame";
-import { pushPlayMetadata, uploadPlayImages } from "./store/googlePlay";
+import { pushPlayMetadata, releaseOnPlay, uploadPlayImages } from "./store/googlePlay";
 
 const STORE_COMMANDS = ["screenshots", "metadata", "release-notes", "review", "create", "privacy", "doctor"] as const;
 type StoreCommand = (typeof STORE_COMMANDS)[number];
@@ -65,6 +65,10 @@ async function runStoreCommand(command: StoreCommand, args: string[]): Promise<v
       await pushReleaseNotes(config);
       break;
     case "review":
+      if (args.includes("--android")) {
+        await releaseOnPlay(config, { track: flagValue(args, "--track"), draft: args.includes("--draft") });
+        break;
+      }
       await submitForReview(config, {
         buildNumber: flagValue(args, "--build"),
         autoRelease: args.includes("--auto-release"),

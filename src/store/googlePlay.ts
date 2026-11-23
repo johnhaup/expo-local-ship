@@ -2,7 +2,7 @@ import chalk from "chalk";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import type { ScreenshotsConfig, ShipConfig } from "./config";
+import { loadReleaseNotes, type ScreenshotsConfig, type ShipConfig } from "./config";
 import { PLAY_FEATURE_GRAPHIC, PLAY_ICON } from "./frame";
 
 const BASE_URL = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
@@ -227,4 +227,72 @@ export async function uploadPlayImages(config: ShipConfig, screenshots: Screensh
   await edit.commit();
   console.log(chalk.green("  ✓ Images committed"));
   if (skipped.length) console.log(chalk.yellow(`  ⚠ skipped ${skipped.join(", ")}`));
+}
+
+interface PlayRelease {
+  name?: string;
+  versionCodes?: string[];
+  status?: string;
+  releaseNotes?: { language: string; text: string }[];
+}
+
+/** Play allows 500 characters of release notes per language: whole lines are dropped to fit */
+function playNotes(text: string): string {
+  if (text.length <= 500) return text;
+  const lines = text.split("\n");
+  while (lines.length > 1 && lines.join("\n").length > 500) lines.pop();
+  return lines.join("\n").slice(0, 500);
+}
+
+/**
+ * Releases this version's newest Play build (the internal track is where every build lands) on
+ * production, or, while the app has no production access yet (Google's closed test with 12
+ * testers), on the closed track its testers use. The release notes are ship/release-notes/<version>.json,
+ * the same as the App Store's. A release still under review on that track is replaced by this one.
+ * `draft` leaves it for a person to send for review.
+ */
+export async function releaseOnPlay(config: ShipConfig, { track, draft }: { track?: string; draft: boolean }): Promise<void> {
+  const packageName = requirePackage(config);
+  const notes = loadReleaseNotes(config);
+  console.log(chalk.blue(`\n🤖 Google Play release ${config.version} · ${packageName}`));
+
+  const pick = async (edit: PlayEdit) => {
+    const { tracks } = await edit.request<{ tracks: { track: string; releases?: PlayRelease[] }[] }>("GET", "/tracks");
+    const internal = tracks.find((t) => t.track === "internal")?.releases ?? [];
+    const named = internal.filter((r) => r.name?.includes(config.version));
+    const codes = (named.length ? named : internal).flatMap((r) => r.versionCodes ?? []).map(Number);
+    if (!codes.length) throw new Error(`No Play build of ${config.version} on the internal track yet`);
+    if (!named.length) console.log(chalk.yellow(`  ⚠ no internal release named for ${config.version}; using the newest build`));
+    const closed = tracks.find((t) => !["internal", "production"].includes(t.track) && t.releases?.some((r) => r.status === "completed"))?.track;
+    return { versionCode: String(Math.max(...codes)), closed };
+  };
+
+  const release = (versionCode: string): PlayRelease => ({
+    name: config.version,
+    versionCodes: [versionCode],
+    status: draft ? "draft" : "completed",
+    ...(notes && {
+      releaseNotes: Object.entries(notes).map(([locale, text]) => ({ language: PLAY_LOCALES[locale] ?? locale, text: playNotes(text) })),
+    }),
+  });
+
+  const put = async (target: string): Promise<void> => {
+    const edit = await PlayEdit.open(config.cwd, packageName);
+    const { versionCode } = await pick(edit);
+    await edit.request("PUT", `/tracks/${target}`, { track: target, releases: [release(versionCode)] });
+    await edit.commit();
+    console.log(chalk.green(`  ✓ version code ${versionCode} on ${target}${draft ? " as a draft" : ", sent for review"}`));
+  };
+
+  if (track) return put(track);
+  try {
+    await put("production");
+  } catch (error) {
+    // No production access yet: the closed test is where testers get it.
+    if (!(error instanceof PlayError)) throw error;
+    const { closed } = await pick(await PlayEdit.open(config.cwd, packageName));
+    if (!closed) throw error;
+    console.log(chalk.yellow(`  production refused (${error.message.split("): ").pop()}); releasing on ${closed}`));
+    await put(closed);
+  }
 }
