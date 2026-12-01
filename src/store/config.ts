@@ -153,18 +153,53 @@ function loadLocalizations(dir: string): Record<string, LocalizedListing> {
 }
 
 /**
- * Release notes for one version: ship/release-notes/<version>.json, { "en-US": "…", "de-DE": "…" }.
+ * Release notes for one version and one store: ship/release-notes/<version>.json, { "en-US": "…", "de-DE": "…" }.
+ * The file is shared by both stores. A line tagged for one platform ("• Android: …", "• iOS: …") goes only to
+ * that platform's store, without the tag: App Review rejects notes that mention Android (guideline 2.3.10).
  * Returns undefined when the file is absent; throws when it exists but has no entry for the default locale.
  */
-export function loadReleaseNotes(config: ShipConfig): Record<string, string> | undefined {
+export function loadReleaseNotes(config: ShipConfig, store: "ios" | "android"): Record<string, string> | undefined {
   const file = path.join(config.cwd, "ship", "release-notes", `${config.version}.json`);
-  const notes = readJson<Record<string, string>>(file);
-  if (!notes) return undefined;
+  const raw = readJson<Record<string, string>>(file);
+  if (!raw) return undefined;
+  const notes = storeNotes(raw, config.locale, store);
   if (!notes[config.locale]?.trim()) throw new Error(`${file} has no release notes for ${config.locale}`);
   for (const [locale, text] of Object.entries(notes)) {
     if (text.length > 4000) throw new Error(`Release notes for ${locale} are ${text.length} chars; App Store Connect allows 4000`);
   }
   return notes;
+}
+
+const BULLET = String.raw`^(\s*(?:[•\-*]\s*)?)`;
+const PLATFORM_TAG = new RegExp(BULLET + String.raw`(android|ios)\s*[:：]\s*`, "i");
+const ANY_TAG = new RegExp(BULLET + String.raw`[^:：]{1,24}[:：]\s*`);
+
+/**
+ * The default locale's tags decide which lines are platform lines. A translation with the same number of
+ * lines is cut by position, because translators also translate the tag ("أندرويد:"); any other is cut by
+ * its own Latin tags.
+ */
+export function storeNotes(notes: Record<string, string>, defaultLocale: string, store: "ios" | "android"): Record<string, string> {
+  const platform = (line: string) => PLATFORM_TAG.exec(line)?.[2].toLowerCase();
+  const untag = (line: string, tag: RegExp) => {
+    const m = tag.exec(line);
+    if (!m) return line;
+    const rest = line.slice(m[0].length);
+    return m[1] + rest.charAt(0).toLocaleUpperCase() + rest.slice(1);
+  };
+  const base = (notes[defaultLocale] ?? "").split("\n").map(platform);
+  return Object.fromEntries(
+    Object.entries(notes).map(([locale, text]) => {
+      const lines = text.split("\n");
+      const byPosition = lines.length === base.length;
+      const kept = lines.flatMap((line, i) => {
+        const p = byPosition ? base[i] : platform(line);
+        if (!p) return [line];
+        return p === store ? [untag(line, byPosition ? ANY_TAG : PLATFORM_TAG)] : [];
+      });
+      return [locale, kept.join("\n")];
+    })
+  );
 }
 
 export function loadShipConfig(cwd: string): ShipConfig {

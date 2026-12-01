@@ -248,12 +248,12 @@ function playNotes(text: string): string {
  * Releases this version's newest Play build (the internal track is where every build lands) on
  * production, or, while the app has no production access yet (Google's closed test with 12
  * testers), on the closed track its testers use. The release notes are ship/release-notes/<version>.json,
- * the same as the App Store's. A release still under review on that track is replaced by this one.
+ * the same file as the App Store's, without its iOS-only lines. A release still under review on that track is replaced by this one.
  * `draft` leaves it for a person to send for review.
  */
 export async function releaseOnPlay(config: ShipConfig, { track, draft }: { track?: string; draft: boolean }): Promise<void> {
   const packageName = requirePackage(config);
-  const notes = loadReleaseNotes(config);
+  const notes = loadReleaseNotes(config, "android");
   console.log(chalk.blue(`\n🤖 Google Play release ${config.version} · ${packageName}`));
 
   const pick = async (edit: PlayEdit) => {

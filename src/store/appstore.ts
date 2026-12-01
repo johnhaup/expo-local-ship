@@ -138,7 +138,7 @@ export function submitForReview(
   if (config.usesThirdPartyContent === undefined) {
     throw new Error('Set "usesThirdPartyContent" in ship.config.json; App Review requires the content rights answer');
   }
-  const notes = loadReleaseNotes(config);
+  const notes = loadReleaseNotes(config, "ios");
   if (notes) console.log(chalk.dim(`  with release notes for ${Object.keys(notes).length} locales`));
   else console.log(chalk.yellow(`  no ship/release-notes/${config.version}.json; "What's New" is left as it is in App Store Connect`));
   return withApiKey(async (keyFile) => {
@@ -171,7 +171,7 @@ function writeReleaseNotes(notes: Record<string, string>, dir: string): void {
 
 /** Upload "What's New" for the current version from ship/release-notes/<version>.json without submitting */
 export function pushReleaseNotes(config: ShipConfig): Promise<void> {
-  const notes = loadReleaseNotes(config);
+  const notes = loadReleaseNotes(config, "ios");
   if (!notes) throw new Error(`No ship/release-notes/${config.version}.json`);
   console.log(chalk.blue(`\n📝 Uploading release notes for ${config.version} (${Object.keys(notes).length} locales)`));
   return withApiKey((keyFile) =>
