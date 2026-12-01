@@ -165,9 +165,23 @@ export function loadReleaseNotes(config: ShipConfig, store: "ios" | "android"): 
   const notes = storeNotes(raw, config.locale, store);
   if (!notes[config.locale]?.trim()) throw new Error(`${file} has no release notes for ${config.locale}`);
   for (const [locale, text] of Object.entries(notes)) {
+    checkStoreText(store, `release notes (${locale})`, text);
     if (text.length > 4000) throw new Error(`Release notes for ${locale} are ${text.length} chars; App Store Connect allows 4000`);
   }
   return notes;
+}
+
+const OTHER_PLATFORM = {
+  ios: /\bandroid\b|\bgoogle (?:play|drive)\b|\bplay store\b/i,
+  android: /\b(?:ios|iphone|ipad|icloud|testflight|app store)\b/i,
+};
+
+/** A store's text never names the other platform, its store or its services (brain/principles.md, "Store text") */
+export function checkStoreText(store: "ios" | "android", what: string, ...texts: (string | undefined)[]): void {
+  for (const text of texts) {
+    const found = text && OTHER_PLATFORM[store].exec(text);
+    if (found) throw new Error(`${what} for ${store === "ios" ? "the App Store" : "Google Play"} names "${found[0]}"; a store's text never names the other platform`);
+  }
 }
 
 const BULLET = String.raw`^(\s*(?:[•\-*]\s*)?)`;
@@ -192,11 +206,17 @@ export function storeNotes(notes: Record<string, string>, defaultLocale: string,
     Object.entries(notes).map(([locale, text]) => {
       const lines = text.split("\n");
       const byPosition = lines.length === base.length;
+      const tagged = new Set<string>();
       const kept = lines.flatMap((line, i) => {
         const p = byPosition ? base[i] : platform(line);
         if (!p) return [line];
-        return p === store ? [untag(line, byPosition ? ANY_TAG : PLATFORM_TAG)] : [];
+        if (p !== store) return [];
+        const own = untag(line, byPosition ? ANY_TAG : PLATFORM_TAG);
+        tagged.add(own);
+        return [own];
       });
+      // Play shows 500 characters, so its own lines come first
+      if (store === "android") kept.sort((a, b) => Number(tagged.has(b)) - Number(tagged.has(a)));
       return [locale, kept.join("\n")];
     })
   );

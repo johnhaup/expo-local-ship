@@ -6,7 +6,7 @@ import path from "path";
 import { run } from "../exec";
 import { loadAscConfig } from "../submit";
 import type { ShipConfig } from "./config";
-import { loadReleaseNotes, requireScreenshots } from "./config";
+import { checkStoreText, loadReleaseNotes, requireScreenshots } from "./config";
 import { setContentRights } from "./connectApi";
 
 export function apiKeyPath(keyId: string): string {
@@ -67,6 +67,7 @@ function writeMetadata(config: ShipConfig, dir: string): void {
   for (const [locale, localized] of Object.entries(locales)) {
     const text = { ...listing, ...localized };
     const localeDir = path.join(dir, locale);
+    checkStoreText("ios", `listing (${locale})`, text.name, text.subtitle, text.description, text.keywords, text.promotionalText, text.releaseNotes);
     write(path.join(localeDir, "name.txt"), text.name);
     write(path.join(localeDir, "subtitle.txt"), text.subtitle);
     write(path.join(localeDir, "description.txt"), text.description);

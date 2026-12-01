@@ -2,7 +2,7 @@ import chalk from "chalk";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { loadReleaseNotes, type ScreenshotsConfig, type ShipConfig } from "./config";
+import { checkStoreText, loadReleaseNotes, type ScreenshotsConfig, type ShipConfig } from "./config";
 import { PLAY_FEATURE_GRAPHIC, PLAY_ICON } from "./frame";
 
 const BASE_URL = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
@@ -171,6 +171,7 @@ export async function pushPlayMetadata(config: ShipConfig): Promise<void> {
       shortDescription: localized.subtitle ?? config.listing.subtitle ?? "",
       fullDescription: localized.description ?? config.listing.description,
     };
+    checkStoreText("android", `listing (${locale})`, listing.title, listing.shortDescription, listing.fullDescription);
     try {
       await edit.request("PUT", `/listings/${language}`, listing);
       console.log(chalk.dim(`  ✓ ${language}`));
