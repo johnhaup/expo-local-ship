@@ -45,20 +45,26 @@ export interface ThemeConfig {
 
 export interface ShotConfig {
   raw: string;
-  title: [string, string];
+  /** Leave out for a shot with no caption: the phone alone, centred */
+  title?: [string, string];
   subtitle?: string;
+  /** One flat colour behind this shot instead of the theme gradient */
+  background?: string;
 }
 
 export interface PosterConfig {
-  raw: string;
+  /** The shot on the angled phone. Leave out for a cover: the art large, the name under it, no phone */
+  raw?: string;
   icon: string;
+  /** What a cover shows instead of the icon, e.g. the icon's mark on a transparent background */
+  art?: string;
   title: string;
   subtitle?: string;
   /** In-plane rotation of the phone lying flat, in degrees */
   spin: number;
   /** Camera tilt toward the table, in degrees */
   tilt: number;
-  /** Rendered phone width before placement; larger runs off the canvas */
+  /** Rendered phone (or cover art) width before placement; larger runs off the canvas */
   width: number;
   x: number;
   y: number;
@@ -118,7 +124,7 @@ type RawConfig = Partial<Omit<ShipConfig, "screenshots" | "cwd" | "localizations
   screenshots?: Partial<Omit<ScreenshotsConfig, "theme" | "poster" | "android" | "platform">> & {
     theme?: Partial<ThemeConfig>;
     android?: Partial<AndroidScreenshotsConfig>;
-    poster?: Partial<PosterConfig> & Pick<PosterConfig, "raw" | "icon" | "title">;
+    poster?: Partial<PosterConfig> & Pick<PosterConfig, "icon" | "title">;
   };
 };
 
@@ -131,6 +137,8 @@ const DEFAULT_THEME: ThemeConfig = {
 };
 
 const DEFAULT_POSTER = { spin: -35, tilt: 50, width: 2900, x: -90, y: 330, depth: 60 };
+// A cover (poster without a raw shot) places its art, not a phone
+const DEFAULT_COVER = { ...DEFAULT_POSTER, width: 1270, x: 25, y: 600 };
 
 export function expandPath(p: string, cwd: string): string {
   if (p.startsWith("~")) return path.join(os.homedir(), p.slice(1));
@@ -244,14 +252,15 @@ export function loadShipConfig(cwd: string): ShipConfig {
     simulator: shots.simulator ?? "iPhone 17 Pro Max",
     flow: expandPath(shots.flow ?? "ship/screenshots.yaml", cwd),
     dir: expandPath(shots.dir ?? "ship/screenshots", cwd),
-    bezel: expandPath(shots.bezel ?? "", cwd),
+    bezel: shots.bezel ? expandPath(shots.bezel, cwd) : "",
     size: shots.size ?? [1320, 2868],
     theme: { ...DEFAULT_THEME, ...shots.theme },
     shots: shots.shots ?? [],
     poster: shots.poster && {
-      ...DEFAULT_POSTER,
+      ...(shots.poster.raw ? DEFAULT_POSTER : DEFAULT_COVER),
       ...shots.poster,
       icon: expandPath(shots.poster.icon, cwd),
+      art: shots.poster.art && expandPath(shots.poster.art, cwd),
     },
     platform: "ios",
     android: { size: [1320, 2640], ...shots.android },

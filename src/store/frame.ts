@@ -180,8 +180,9 @@ function directionAttr(locale: string): string {
 }
 
 interface Caption {
-  title: [string, string];
+  title?: [string, string];
   subtitle?: string;
+  background?: string;
 }
 
 /** Shrinks the font size until the rendered line fits within maxWidth */
@@ -195,10 +196,16 @@ async function fitFontSize(text: string, size: number, bold: boolean, maxWidth: 
   return width > maxWidth ? Math.floor((size * maxWidth) / width) : size;
 }
 
+function flatSvg(width: number, height: number, color: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  <rect width="${width}" height="${height}" fill="${color}"/>
+</svg>`;
+}
+
 async function frameShot(
   caption: Caption,
   locale: string,
-  deviceScaled: string,
+  device: string,
   out: string,
   screenshots: ScreenshotsConfig,
   tmp: string
@@ -206,6 +213,18 @@ async function frameShot(
   const [width, height] = screenshots.size;
   const { theme } = screenshots;
   const k = width / DESIGN_WIDTH;
+  const backdrop = caption.background ? flatSvg(width, height, caption.background) : backgroundSvg(width, height, theme, 0.62);
+  const bgPng = path.join(tmp, "bg.png");
+
+  if (!caption.title) {
+    await renderSvg(backdrop, bgPng);
+    await magick([
+      bgPng, "(", device, "-resize", `${Math.round(width * 0.88)}x${Math.round(height * 0.85)}`, ")",
+      "-gravity", "center", "-composite", "-alpha", "off", `PNG24:${out}`,
+    ]);
+    return;
+  }
+
   const deviceWidth = Math.round(1060 * k);
   const cx = width / 2;
   const maxWidth = Math.round(1200 * k);
@@ -216,18 +235,59 @@ async function frameShot(
   );
   const subtitleSize = caption.subtitle ? await fitFontSize(caption.subtitle, 48 * k, false, maxWidth, theme.font, tmp) : 0;
 
-  const bg = backgroundSvg(width, height, theme, 0.62).replace(
+  const bg = backdrop.replace(
     "</svg>",
     `  <text x="${cx}" y="${250 * k}" text-anchor="middle"${dir} font-family="${theme.font}" font-weight="bold" font-size="${titleSize}" fill="${theme.text}">${escapeXml(caption.title[0])}</text>
   <text x="${cx}" y="${372 * k}" text-anchor="middle"${dir} font-family="${theme.font}" font-weight="bold" font-size="${titleSize}" fill="${theme.accent}">${escapeXml(caption.title[1])}</text>
   ${caption.subtitle ? `<text x="${cx}" y="${490 * k}" text-anchor="middle"${dir} font-family="${theme.font}" font-size="${subtitleSize}" fill="${theme.muted}">${escapeXml(caption.subtitle)}</text>` : ""}
 </svg>`
   );
-  const bgPng = path.join(tmp, "bg.png");
   await renderSvg(bg, bgPng);
   await magick([
-    bgPng, deviceScaled, "-geometry", `+${Math.round((width - deviceWidth) / 2)}+${Math.round(600 * k)}`,
+    bgPng, "(", device, "-resize", `${deviceWidth}x`, ")",
+    "-geometry", `+${Math.round((width - deviceWidth) / 2)}+${Math.round(600 * k)}`,
     "-composite", "-alpha", "off", `PNG24:${out}`,
+  ]);
+}
+
+/** The art large on the theme background, the name and subtitle bottom right: no phone, no caption */
+async function frameCover(
+  poster: PosterConfig,
+  subtitle: string | undefined,
+  locale: string,
+  out: string,
+  screenshots: ScreenshotsConfig,
+  tmp: string
+): Promise<void> {
+  const [width, height] = screenshots.size;
+  const { theme } = screenshots;
+  const k = width / DESIGN_WIDTH;
+  const right = width - Math.round(70 * k);
+  const maxWidth = width - Math.round(140 * k);
+  const titleSize = await fitFontSize(poster.title, 104 * k, true, maxWidth, theme.font, tmp);
+  const subtitleSize = subtitle ? await fitFontSize(subtitle, 64 * k, false, maxWidth, theme.font, tmp) : 0;
+  const titleY = height - Math.round((subtitle ? 225 : 148) * k);
+  const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+  const bgPng = path.join(tmp, "bg.png");
+  await renderSvg(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${theme.background[0]}"/><stop offset="1" stop-color="${theme.background[1]}"/></linearGradient></defs>
+  <rect width="${width}" height="${height}" fill="url(#bg)"/>
+</svg>`,
+    bgPng
+  );
+  await renderSvg(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  <text x="${right}" y="${titleY}" text-anchor="end" font-family="${theme.font}" font-weight="bold" font-size="${titleSize}" fill="${theme.text}">${escapeXml(poster.title)}</text>
+  ${subtitle ? `<text x="${right}" y="${titleY + Math.round(77 * k)}" text-anchor="end"${directionAttr(locale)} font-family="${theme.font}" font-size="${subtitleSize}" fill="${theme.text}">${escapeXml(subtitle)}</text>` : ""}
+</svg>`,
+    path.join(tmp, "fg.png")
+  );
+  await magick([
+    bgPng, "(", poster.art ?? poster.icon, "-resize", `${Math.round(poster.width * k)}x`, ")",
+    "-geometry", `${sign(Math.round(poster.x * k))}${sign(Math.round(poster.y * k))}`, "-composite",
+    path.join(tmp, "fg.png"), "-composite",
+    "-alpha", "off", `PNG24:${out}`,
   ]);
 }
 
@@ -333,22 +393,19 @@ export async function frameScreenshots(
   try {
     const bezelPath = screenshots.bezel || (await drawPhoneBezel(rawPath(screenshots.shots[0].raw), tmp));
     const bezel = await loadBezel(bezelPath, tmp);
-    const k = screenshots.size[0] / DESIGN_WIDTH;
     const devices = new Map<string, string>();
     for (const shot of screenshots.shots) {
       if (devices.has(shot.raw)) continue;
       const device = path.join(tmp, `device-${shot.raw}.png`);
-      const scaled = path.join(tmp, `device-${shot.raw}-scaled.png`);
       await renderDevice(rawPath(shot.raw), bezel, device, tmp);
-      await magick([device, "-resize", `${Math.round(1060 * k)}x`, scaled]);
-      devices.set(shot.raw, scaled);
+      devices.set(shot.raw, device);
     }
     const posterDir = path.join(tmp, "poster");
     const poster = screenshots.platform === "ios" ? screenshots.poster : undefined;
     if (screenshots.platform === "android" && screenshots.poster) {
       await renderPlayGraphics(screenshots.poster, screenshots, tmp);
     }
-    if (poster) {
+    if (poster?.raw) {
       fs.mkdirSync(posterDir);
       await preparePoster(poster, rawPath(poster.raw), bezel, screenshots, posterDir);
     }
@@ -365,7 +422,9 @@ export async function frameScreenshots(
 
         if (poster) {
           const subtitle = captions.poster?.subtitle ?? poster.subtitle;
-          await framePoster(poster, subtitle, locale, posterDir, path.join(outDir, "00-poster.png"), screenshots, work);
+          const posterOut = path.join(outDir, "00-poster.png");
+          if (poster.raw) await framePoster(poster, subtitle, locale, posterDir, posterOut, screenshots, work);
+          else await frameCover(poster, subtitle, locale, posterOut, screenshots, work);
         }
         for (const [i, shot] of screenshots.shots.entries()) {
           const caption = { ...shot, ...captions[shot.raw] };
