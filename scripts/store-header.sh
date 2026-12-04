@@ -4,7 +4,8 @@
 #
 # Title is the short app name, subtitle the store listing subtitle, colours and font the app's
 # screenshots theme in ship.config.json. Writes header-5244x2950.png; the group stays inside the
-# centre crop Apple uses for search results. Upload with store-header-upload.ts.
+# centre crop Apple uses for search results. `store:review` places ship/header/header-5244x2950.png
+# on the version before submitting (placeHeader in src/store/connectApi.ts); Paperweight's asc.ts submit does the same.
 # Needs ImageMagick 7 and rsvg-convert. The 2026-12-03 set, run from ~/Projects:
 #   S=expo-local-ship/scripts/store-header.sh
 #   $S sonic-casts/ship/header sonic-casts/assets/images/app-store-icon.png "Sonic Casts" "A podcast player" "#15274F" "#0A1631" "#0984E3" "#FFFFFF" "#AFBFE0" Poppins
@@ -13,7 +14,7 @@
 #   $S paycheck-planner/ship/header paycheck-planner/assets/icon.png "Paycheck Planner" "Bill tracker for every payday" "#1D232B" "#0E1114" "#26DE81" "#FFFFFF" "#A3ABB7" "SF Pro Display"
 #   $S gym-notebook/ship/header gym-notebook/assets/icon.png "Gym Notebook" "Log your lifts like on paper" "#F7F3E8" "#EFE9DA" "#B4534B" "#2B2B33" "#6F6A5E" gym-notebook/node_modules/@expo-google-fonts/patrick-hand/400Regular/PatrickHand_400Regular.ttf
 #   $S apron/ship/header apron/assets/icon.png "Apron" "Track tips & real hourly pay" "#1A1C1F" "#0E0F11" "#3CC48D" "#F2F2F0" "#A3A8AE" "SF Pro Display"
-#   $S paperweight/screenshots/header paperweight/PaperweightApp/Assets.xcassets/AppIcon.appiconset/stormy-night.png "Paperweight" "Minimalist launcher" "#232323" "#111111" "#FFFFFF" "#FFFFFF" "#A3A3A3" "SF Pro Display"
+#   $S paperweight/ship/header paperweight/PaperweightApp/Assets.xcassets/AppIcon.appiconset/stormy-night.png "Paperweight" "Minimalist launcher" "#232323" "#111111" "#FFFFFF" "#FFFFFF" "#A3A3A3" "SF Pro Display"
 set -euo pipefail
 OUT=$1 ICON=$2 TITLE=$3 SUB=$4 BG0=$5 BG1=$6 ACC=$7 TXT=$8 MUT=$9 FONT=${10}
 W=5244; H=2950; S=1350; R=$((S*225/1000)); GAP=200

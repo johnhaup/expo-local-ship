@@ -7,7 +7,7 @@ import { run } from "../exec";
 import { loadAscConfig } from "../submit";
 import type { ShipConfig } from "./config";
 import { checkStoreText, loadReleaseNotes, requireScreenshots } from "./config";
-import { setContentRights } from "./connectApi";
+import { placeHeader, setContentRights } from "./connectApi";
 
 export function apiKeyPath(keyId: string): string {
   return path.join(os.homedir(), ".appstoreconnect", "private_keys", `AuthKey_${keyId}.p8`);
@@ -144,19 +144,33 @@ export function submitForReview(
   else console.log(chalk.yellow(`  no ship/release-notes/${config.version}.json; "What's New" is left as it is in App Store Connect`));
   return withApiKey(async (keyFile) => {
     await setContentRights(config.bundleId, config.usesThirdPartyContent ?? false);
+    // Two passes, so the header goes on between them: the first makes the version editable (creating
+    // it, or pulling a submission still waiting for review back) and uploads the notes, the second submits.
     await withTempDir("ship-notes-", async (dir) => {
       const metadataDir = path.join(dir, "metadata");
       if (notes) writeReleaseNotes(notes, metadataDir);
       await deliver(config, keyFile, [
         ...(notes ? ["--metadata_path", metadataDir] : ["--skip_metadata", "true"]),
         "--skip_screenshots", "true",
-        "--submit_for_review", "true",
-        "--reject_if_possible", "true", // a version still waiting for review is pulled back and replaced
-        "--automatic_release", String(autoRelease),
-        "--submission_information", JSON.stringify({ add_id_info_uses_idfa: false }),
-        ...(buildNumber ? ["--build_number", buildNumber] : []),
+        "--reject_if_possible", "true",
       ]);
     });
+    const header = path.join(config.cwd, "ship", "header", "header-5244x2950.png");
+    if (fs.existsSync(header)) {
+      try {
+        console.log(chalk.dim(`  product page header: ${await placeHeader(config.bundleId, config.version, config.locale, header)}`));
+      } catch (error) {
+        console.log(chalk.yellow(`  product page header not placed: ${(error as Error).message}`));
+      }
+    }
+    await deliver(config, keyFile, [
+      "--skip_metadata", "true",
+      "--skip_screenshots", "true",
+      "--submit_for_review", "true",
+      "--automatic_release", String(autoRelease),
+      "--submission_information", JSON.stringify({ add_id_info_uses_idfa: false }),
+      ...(buildNumber ? ["--build_number", buildNumber] : []),
+    ]);
     console.log(chalk.green("  ✓ Submitted for review"));
   });
 }
