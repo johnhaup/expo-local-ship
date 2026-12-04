@@ -1,10 +1,10 @@
 #!/bin/bash
-# App Store header asset (5244x2950 + 3840x1646 crop): large icon, app name, store subtitle, centred.
+# App Store header asset (5244x2950): large icon, app name, store subtitle, centred.
 # store-header.sh <outdir> <icon> <title> <subtitle> <bg-top> <bg-bottom> <accent> <text> <muted> <font family or .ttf path>
 #
 # Title is the short app name, subtitle the store listing subtitle, colours and font the app's
-# screenshots theme in ship.config.json. Writes header-5244x2950.png and header-3840x1646.png.
-# Upload is manual: App Store Connect > the app > Product Page Information > Header.
+# screenshots theme in ship.config.json. Writes header-5244x2950.png; the group stays inside the
+# centre crop Apple uses for search results. Upload with store-header-upload.ts.
 # Needs ImageMagick 7 and rsvg-convert. The 2026-12-03 set, run from ~/Projects:
 #   S=expo-local-ship/scripts/store-header.sh
 #   $S sonic-casts/ship/header sonic-casts/assets/images/app-store-icon.png "Sonic Casts" "A podcast player" "#15274F" "#0A1631" "#0984E3" "#FFFFFF" "#AFBFE0" Poppins
@@ -59,5 +59,4 @@ magick $T/bg.png \
   $T/icon-sh.png -geometry +$(( X - (SW-S)/2 ))+$(( (H-S)/2 - (SH-S)/2 + 20 )) -composite \
   $T/text.png -geometry +$(( X + S + GAP ))+$(( H/2 - TH/2 - 10 )) -composite \
   -alpha off -depth 8 "$OUT/header-5244x2950.png"
-magick "$OUT/header-5244x2950.png" -gravity center -crop 5244x2248+0+0 +repage -resize 3840x1646! "$OUT/header-3840x1646.png"
 rm -rf $T
