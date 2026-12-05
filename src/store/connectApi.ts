@@ -53,6 +53,7 @@ interface Resource<A = Record<string, unknown>> {
 }
 interface LibraryImage {
   fileName: string;
+  fileSize: number;
   state: string;
   uploadOperations?: { method: string; url: string; offset: number; length: number; requestHeaders: { name: string; value: string }[] }[];
 }
@@ -65,16 +66,16 @@ async function appId(bundleId: string): Promise<string> {
   return apps.data[0].id;
 }
 
-/** The app's asset library image with this file name, uploaded if it is not there yet */
+/** The app's asset library image with this file's name and size, uploaded if it is not there yet */
 async function libraryImage(app: string, file: string): Promise<string> {
   const fileName = `${app}-${file.split("/").pop()}`;
+  const data = fs.readFileSync(file);
   for (let page: string | undefined = `/v1/appAssetLibraries/${app}/images?limit=200`; page; ) {
     const res: { data: Resource<LibraryImage>[]; links: { next?: string } } = await request("GET", page);
-    const found = res.data.find((i) => i.attributes.fileName === fileName && i.attributes.state !== "FAILED");
+    const found = res.data.find((i) => i.attributes.fileName === fileName && i.attributes.fileSize === data.length && i.attributes.state !== "FAILED");
     if (found) return found.id;
     page = res.links.next;
   }
-  const data = fs.readFileSync(file);
   const created = await request<{ data: Resource<LibraryImage> }>("POST", "/v1/appAssetLibraryImages", {
     data: {
       type: "appAssetLibraryImages",
@@ -98,7 +99,8 @@ async function libraryImage(app: string, file: string): Promise<string> {
 
 /**
  * Puts the header image on the version's product page header and search results slots, in the
- * default locale, unless they are filled. Apple crops the search results asset from the same image.
+ * default locale, replacing a different image (a regenerated header) already there. Apple crops the
+ * search results asset from the same image.
  * Works only while the version is editable: one waiting for review refuses new placements.
  */
 export async function placeHeader(bundleId: string, version: string, locale: string, file: string): Promise<string> {
@@ -113,14 +115,17 @@ export async function placeHeader(bundleId: string, version: string, locale: str
     `/v1/appStoreVersions/${versions.data[0].id}/appStoreVersionLocalizations?filter[locale]=${encodeURIComponent(locale)}`
   );
   if (!locs.data[0]) throw new Error(`Version ${version} has no ${locale} localization`);
-  const placed = await request<{ data: Resource<{ placementType: string }>[] }>(
+  const placed = await request<{ data: (Resource<{ placementType: string }> & { relationships?: { image?: { data?: { id: string } } } })[] }>(
     "GET",
-    `/v1/appStoreVersionLocalizations/${locs.data[0].id}/placements?limit=200`
+    `/v1/appStoreVersionLocalizations/${locs.data[0].id}/placements?limit=200&include=image`
   );
-  const missing = HEADER_PLACEMENTS.filter((t) => !placed.data.some((p) => p.attributes.placementType === t));
-  if (missing.length === 0) return "already set";
   const image = await libraryImage(app, file);
-  for (const placementType of missing) {
+  const current = (t: string) => placed.data.find((p) => p.attributes.placementType === t);
+  const stale = HEADER_PLACEMENTS.filter((t) => current(t)?.relationships?.image?.data?.id !== image);
+  if (stale.length === 0) return "already set";
+  for (const placementType of stale) {
+    const old = current(placementType);
+    if (old) await request("DELETE", `/v1/appAssetLibraryPlacements/${old.id}`);
     await request("POST", "/v1/appAssetLibraryPlacements", {
       data: {
         type: "appAssetLibraryPlacements",
