@@ -15,6 +15,7 @@
 #   $S gym-notebook/ship/header gym-notebook/assets/icon.png "Gym Notebook" "Log your lifts like on paper" "#F7F3E8" "#EFE9DA" "#B4534B" "#2B2B33" "#6F6A5E" gym-notebook/node_modules/@expo-google-fonts/patrick-hand/400Regular/PatrickHand_400Regular.ttf
 #   $S apron/ship/header apron/assets/icon.png "Apron" "Track tips & real hourly pay" "#1A1C1F" "#0E0F11" "#3CC48D" "#F2F2F0" "#A3A8AE" "SF Pro Display"
 #   $S paperweight/ship/header paperweight/PaperweightApp/Assets.xcassets/AppIcon.appiconset/stormy-night.png "Paperweight" "Minimalist launcher" "#232323" "#111111" "#FFFFFF" "#FFFFFF" "#A3A3A3" "SF Pro Display"
+#   $S knit-wit/ship/header knit-wit/assets/icon.png "Knit Wit" "PDF Patterns, Repeats, Stash" "#2A1F23" "#140E10" "#E890AC" "#F7EEF0" "#C9B5BB" "SF Pro Display"
 set -euo pipefail
 OUT=$1 ICON=$2 TITLE=$3 SUB=$4 BG0=$5 BG1=$6 ACC=$7 TXT=$8 MUT=$9 FONT=${10}
 W=5244; H=2950; S=1350; R=$((S*225/1000)); GAP=200
