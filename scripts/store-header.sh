@@ -9,7 +9,7 @@
 # Needs ImageMagick 7 and rsvg-convert. The 2026-12-03 set, run from ~/Projects:
 #   S=expo-local-ship/scripts/store-header.sh
 #   $S sonic-casts/ship/header sonic-casts/assets/images/app-store-icon.png "Sonic Casts" "A podcast player" "#15274F" "#0A1631" "#0984E3" "#FFFFFF" "#AFBFE0" Poppins
-#   $S sonic-stream/ship/header sonic-stream/assets/images/app-store-icon.png "Sonic Stream" "Subsonic Radio CarPlay Lyrics" "#1D232B" "#0E1114" "#E84393" "#FFFFFF" "#A3ABB7" Poppins
+#   $S sonic-stream/ship/header sonic-stream/assets/images/app-store-icon.png "Sonic Stream" "A subsonic client" "#1D232B" "#0E1114" "#E84393" "#FFFFFF" "#A3ABB7" Poppins
 #   $S plate-weight/ship/header plate-weight/assets/icon.png "Plate Weight" "Calculator to load the bar" "#1a1d23" "#0f1317" "#3498db" "#ffffff" "#8a8d95" "SF Pro Display"
 #   $S paycheck-planner/ship/header paycheck-planner/assets/icon.png "Paycheck Planner" "Bill tracker for every payday" "#1D232B" "#0E1114" "#26DE81" "#FFFFFF" "#A3ABB7" "SF Pro Display"
 #   $S gym-notebook/ship/header gym-notebook/assets/icon.png "Gym Notebook" "Log your lifts like on paper" "#F7F3E8" "#EFE9DA" "#B4534B" "#2B2B33" "#6F6A5E" gym-notebook/node_modules/@expo-google-fonts/patrick-hand/400Regular/PatrickHand_400Regular.ttf
