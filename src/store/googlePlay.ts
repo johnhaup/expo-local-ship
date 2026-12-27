@@ -162,6 +162,9 @@ export async function pushPlayMetadata(config: ShipConfig): Promise<void> {
     [config.locale, {}],
     ...Object.entries(config.localizations),
   ];
+  // PUT replaces the whole listing, so the promo video already on it has to be sent back
+  const current = await edit.request<{ listings?: { language: string; video?: string }[] }>("GET", "/listings");
+  const videos = new Map(current.listings?.map((l) => [l.language, l.video]));
   const skipped: string[] = [];
   for (const [locale, localized] of locales) {
     const language = PLAY_LOCALES[locale] ?? locale;
@@ -170,6 +173,7 @@ export async function pushPlayMetadata(config: ShipConfig): Promise<void> {
       title: localized.name ?? config.listing.name,
       shortDescription: localized.subtitle ?? config.listing.subtitle ?? "",
       fullDescription: localized.description ?? config.listing.description,
+      video: videos.get(language),
     };
     checkStoreText("android", `listing (${locale})`, listing.title, listing.shortDescription, listing.fullDescription);
     try {

@@ -10,13 +10,15 @@
     "src"
   ],
   "scripts": {
-    "dev": "bun src/index.ts"
+    "dev": "bun src/index.ts",
+    "test": "bun test"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.4.1",
     "chalk": "^5.4.1"
   },
   "devDependencies": {
+    "@types/bun": "^1.5.0",
     "@types/node": "^22.0.0",
     "typescript": "^5.8.3"
   },
