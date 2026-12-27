@@ -228,9 +228,12 @@ Locales without captions show the primary locale's screenshots.
       "title": "My App",
       "subtitle": "…",
       // optional: spin, tilt (degrees), width, x, y (placement), depth (edge thickness)
+      // without "raw" the poster is a cover: "art" (or the icon) at width, x, y, the title bottom right
     },
     "shots": [
-      { "raw": "home", "title": ["First line", "accent line"], "subtitle": "…" }
+      { "raw": "home", "title": ["First line", "accent line"], "subtitle": "…" },
+      // no title: the phone alone, centred; background: one flat colour instead of the theme gradient
+      { "raw": "list", "background": "#0984E3" }
     ]
   }
 }
